@@ -1,0 +1,476 @@
+import { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import CategoryChip from '@/components/CategoryChip';
+import CustomButton from '@/components/CustomButton';
+import ProfileImage from '@/components/ProfileImage';
+import {
+  BAYANGAN,
+  JARAK,
+  KATEGORI_KONTAK,
+  RADIUS,
+} from '@/constants/warna';
+import { PRESET_FOTO, validasiInputKontak } from '@/data/kontak';
+import { useTema } from '@/hooks/useRelasi';
+
+/**
+ * Komponen input teks berlabel dengan pesan validasi yang konsisten.
+ */
+function InputKolom({
+  label,
+  wajib = false,
+  nilai,
+  onChangeText,
+  placeholder,
+  galat,
+  keyboardType = 'default',
+  autoCapitalize = 'words',
+  multiline = false,
+  styles,
+  warna,
+}) {
+  return (
+    <View style={styles.grupInput}>
+      <Text style={styles.label}>
+        {label}
+        {wajib ? <Text style={styles.bintangWajib}> *</Text> : null}
+      </Text>
+      <TextInput
+        value={nilai}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={warna.teksRedup}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
+        multiline={multiline}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        style={[
+          styles.input,
+          multiline && styles.inputMultiline,
+          galat && styles.inputGalat,
+        ]}
+      />
+      {galat ? <Text style={styles.teksGalat}>{galat}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * Formulir reusable untuk menambah atau mengedit data kontak secara menyeluruh.
+ */
+export default function ContactForm({
+  dataAwal = null,
+  labelSimpan = 'Simpan Kontak',
+  onSimpan,
+  onBatal,
+}) {
+  const { warna } = useTema();
+  const styles = useMemo(() => buatGaya(warna), [warna]);
+
+  const [firstName, setFirstName] = useState(dataAwal?.firstName || '');
+  const [lastName, setLastName] = useState(dataAwal?.lastName || '');
+  const [email, setEmail] = useState(dataAwal?.email || '');
+  const [phone, setPhone] = useState(dataAwal?.phone || '');
+  const [companyName, setCompanyName] = useState(dataAwal?.company?.name || '');
+  const [companyTitle, setCompanyTitle] = useState(
+    dataAwal?.company?.title || ''
+  );
+  const [city, setCity] = useState(dataAwal?.address?.city || '');
+  const [image, setImage] = useState(dataAwal?.image ?? PRESET_FOTO[0]);
+  const [category, setCategory] = useState(dataAwal?.category || 'Personal');
+  const [isFavorite, setIsFavorite] = useState(Boolean(dataAwal?.isFavorite));
+  const [notes, setNotes] = useState(dataAwal?.notes || '');
+
+  const [galat, setGalat] = useState({});
+  const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
+
+  const hapusGalatKolom = (kunci) => {
+    if (galat[kunci]) {
+      setGalat((sebelumnya) => ({ ...sebelumnya, [kunci]: undefined }));
+    }
+  };
+
+  const tanganiSimpan = async () => {
+    const hasilValidasi = validasiInputKontak({
+      firstName,
+      lastName,
+      email,
+      phone,
+    });
+
+    if (Object.keys(hasilValidasi).length > 0) {
+      setGalat(hasilValidasi);
+      return;
+    }
+
+    setSedangMenyimpan(true);
+    try {
+      await onSimpan({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        image: image.trim(),
+        company: {
+          name: companyName.trim(),
+          title: companyTitle.trim(),
+        },
+        address: {
+          city: city.trim(),
+        },
+        category,
+        isFavorite,
+        notes: notes.trim(),
+      });
+    } finally {
+      setSedangMenyimpan(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.wadah}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        style={styles.gulir}
+        contentContainerStyle={styles.konten}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.kartuPratinjau}>
+          <ProfileImage
+            uri={image}
+            firstName={firstName || 'R'}
+            lastName={lastName || 'K'}
+            ukuran="besar"
+          />
+          <Text style={styles.judulPratinjau}>Pilih Foto Portrait</Text>
+          <Text style={styles.subjudulPratinjau}>
+            Pilih foto manusia sungguhan atau isi URL gambar sendiri
+          </Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.daftarPreset}
+          >
+            {PRESET_FOTO.map((url) => {
+              const terpilih = image === url;
+              return (
+                <Pressable
+                  key={url}
+                  onPress={() => setImage(url)}
+                  style={[
+                    styles.itemPreset,
+                    terpilih && styles.itemPresetTerpilih,
+                  ]}
+                >
+                  <ProfileImage
+                    uri={url}
+                    firstName={firstName}
+                    lastName={lastName}
+                    ukuran="kecil"
+                  />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        <View style={styles.kartuForm}>
+          <InputKolom
+            label="Nama Depan"
+            wajib
+            nilai={firstName}
+            onChangeText={(v) => {
+              setFirstName(v);
+              hapusGalatKolom('firstName');
+            }}
+            placeholder="Contoh: Nadia"
+            galat={galat.firstName}
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Nama Belakang"
+            wajib
+            nilai={lastName}
+            onChangeText={(v) => {
+              setLastName(v);
+              hapusGalatKolom('lastName');
+            }}
+            placeholder="Contoh: Pratama"
+            galat={galat.lastName}
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Alamat Email"
+            wajib
+            nilai={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              hapusGalatKolom('email');
+            }}
+            placeholder="nadia.pratama@perusahaan.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            galat={galat.email}
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Nomor Telepon"
+            wajib
+            nilai={phone}
+            onChangeText={(v) => {
+              setPhone(v);
+              hapusGalatKolom('phone');
+            }}
+            placeholder="+62 812-3456-7890"
+            keyboardType="phone-pad"
+            autoCapitalize="none"
+            galat={galat.phone}
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Nama Perusahaan"
+            nilai={companyName}
+            onChangeText={setCompanyName}
+            placeholder="Contoh: Nusantara Digital"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Jabatan"
+            nilai={companyTitle}
+            onChangeText={setCompanyTitle}
+            placeholder="Contoh: Product Designer"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Kota"
+            nilai={city}
+            onChangeText={setCity}
+            placeholder="Contoh: Bandung"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="URL Foto Profil (Opsional)"
+            nilai={image}
+            onChangeText={setImage}
+            placeholder="https://randomuser.me/api/portraits/..."
+            keyboardType="url"
+            autoCapitalize="none"
+            styles={styles}
+            warna={warna}
+          />
+
+          <View style={styles.grupInput}>
+            <Text style={styles.label}>Kategori</Text>
+            <View style={styles.wadahKategori}>
+              {KATEGORI_KONTAK.map((kat) => (
+                <CategoryChip
+                  key={kat}
+                  label={kat}
+                  aktif={category === kat}
+                  varian="solid"
+                  onPress={() => setCategory(kat)}
+                />
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.barisSakelar}>
+            <View style={styles.teksSakelar}>
+              <Text style={styles.labelSakelar}>Tandai sebagai Favorit</Text>
+              <Text style={styles.sublabelSakelar}>
+                Muncul cepat di beranda dan tab Favorites
+              </Text>
+            </View>
+            <Switch
+              value={isFavorite}
+              onValueChange={setIsFavorite}
+              trackColor={{ false: warna.garis, true: warna.utama }}
+              thumbColor={warna.putih}
+            />
+          </View>
+
+          <InputKolom
+            label="Catatan Pribadi"
+            nilai={notes}
+            onChangeText={setNotes}
+            placeholder="Tambahkan catatan konteks pertemuan, proyek, atau pengingat..."
+            multiline
+            autoCapitalize="sentences"
+            styles={styles}
+            warna={warna}
+          />
+        </View>
+
+        <View style={styles.grupTombol}>
+          <CustomButton
+            judul={labelSimpan}
+            ikon="checkmark-circle-outline"
+            onPress={tanganiSimpan}
+            sedangMemuat={sedangMenyimpan}
+          />
+          {onBatal ? (
+            <CustomButton
+              judul="Batal"
+              varian="sekunder"
+              onPress={onBatal}
+              nonaktif={sedangMenyimpan}
+            />
+          ) : null}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function buatGaya(warna) {
+  return StyleSheet.create({
+    wadah: {
+      flex: 1,
+    },
+    gulir: {
+      flex: 1,
+    },
+    konten: {
+      padding: JARAK.lg,
+      paddingBottom: JARAK.xxl,
+    },
+    kartuPratinjau: {
+      backgroundColor: warna.kartu,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: warna.garis,
+      padding: JARAK.lg,
+      alignItems: 'center',
+      marginBottom: JARAK.lg,
+      ...BAYANGAN.kartu,
+    },
+    judulPratinjau: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: warna.teks,
+      marginTop: JARAK.md,
+      marginBottom: 2,
+    },
+    subjudulPratinjau: {
+      fontSize: 12,
+      color: warna.teksRedup,
+      textAlign: 'center',
+      marginBottom: JARAK.md,
+    },
+    daftarPreset: {
+      gap: JARAK.sm,
+      paddingHorizontal: JARAK.xs,
+    },
+    itemPreset: {
+      padding: 3,
+      borderRadius: RADIUS.penuh,
+      borderWidth: 2,
+      borderColor: 'transparent',
+    },
+    itemPresetTerpilih: {
+      borderColor: warna.utama,
+    },
+    kartuForm: {
+      backgroundColor: warna.kartu,
+      borderRadius: RADIUS.xl,
+      borderWidth: 1,
+      borderColor: warna.garis,
+      padding: JARAK.lg,
+      marginBottom: JARAK.lg,
+      ...BAYANGAN.kartu,
+    },
+    grupInput: {
+      marginBottom: JARAK.md,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: warna.teks,
+      marginBottom: 6,
+    },
+    bintangWajib: {
+      color: warna.bahaya,
+    },
+    input: {
+      backgroundColor: warna.permukaanLembut,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: warna.garis,
+      paddingHorizontal: JARAK.md,
+      paddingVertical: 11,
+      fontSize: 14,
+      color: warna.teks,
+    },
+    inputMultiline: {
+      minHeight: 88,
+      paddingTop: 12,
+    },
+    inputGalat: {
+      borderColor: warna.bahaya,
+      backgroundColor: warna.bahayaMuda,
+    },
+    teksGalat: {
+      fontSize: 12,
+      color: warna.bahaya,
+      marginTop: 4,
+    },
+    wadahKategori: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: JARAK.sm,
+    },
+    barisSakelar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: JARAK.sm,
+      marginBottom: JARAK.md,
+      gap: JARAK.md,
+    },
+    teksSakelar: {
+      flex: 1,
+    },
+    labelSakelar: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: warna.teks,
+    },
+    sublabelSakelar: {
+      fontSize: 12,
+      color: warna.teksRedup,
+      marginTop: 2,
+    },
+    grupTombol: {
+      gap: JARAK.sm,
+    },
+  });
+}
+
