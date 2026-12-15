@@ -16,6 +16,7 @@ import StatCard from '@/components/StatCard';
 import { JARAK, RADIUS, UKURAN_IKON } from '@/constants/warna';
 import {
   hitungStatistikKontak,
+  kelompokkanUlangTahun,
   saringDanUrutkanKontak,
 } from '@/data/kontak';
 import { useRelasi } from '@/hooks/useRelasi';
@@ -42,6 +43,14 @@ export default function HomeDashboard() {
     () => hitungStatistikKontak(daftarKontak),
     [daftarKontak]
   );
+
+  const infoUlangTahun = useMemo(
+    () => kelompokkanUlangTahun(daftarKontak),
+    [daftarKontak]
+  );
+
+  const jumlahUlangTahunDekat =
+    infoUlangTahun.hariIni.length + infoUlangTahun.tujuhHari.length;
 
   const hasilPencarian = useMemo(() => {
     if (!kataKunci.trim()) {
@@ -182,6 +191,35 @@ export default function HomeDashboard() {
                 onPress={() => router.navigate('/(tabs)/contacts')}
               />
             </View>
+
+            <Pressable
+              onPress={() => router.push('/ulang-tahun')}
+              style={({ pressed }) => [
+                styles.kartuPintasan,
+                pressed && styles.tombolTekan,
+              ]}
+            >
+              <View style={styles.lingkaranPintasan}>
+                <Ionicons
+                  name="gift-outline"
+                  size={UKURAN_IKON.lg}
+                  color={warna.utama}
+                />
+              </View>
+              <View style={styles.infoPintasan}>
+                <Text style={styles.judulPintasan}>Birthday Reminder</Text>
+                <Text style={styles.subPintasan}>
+                  {jumlahUlangTahunDekat > 0
+                    ? `${jumlahUlangTahunDekat} ulang tahun dalam 7 hari ke depan`
+                    : `${infoUlangTahun.semua.length} kontak memiliki tanggal lahir`}
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={UKURAN_IKON.md}
+                color={warna.teksRedup}
+              />
+            </Pressable>
 
             <View style={styles.bagian}>
               <View style={styles.kepalaBagian}>
@@ -337,7 +375,40 @@ function buatGaya(warna) {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: JARAK.md,
+      marginBottom: JARAK.md,
+    },
+    kartuPintasan: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: warna.kartu,
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      borderColor: warna.garis,
+      padding: JARAK.md,
       marginBottom: JARAK.xl,
+      gap: JARAK.md,
+    },
+    lingkaranPintasan: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      backgroundColor: warna.utamaMuda,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    infoPintasan: {
+      flex: 1,
+      minWidth: 0,
+    },
+    judulPintasan: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: warna.teks,
+    },
+    subPintasan: {
+      fontSize: 12,
+      color: warna.teksRedup,
+      marginTop: 2,
     },
     bagian: {
       marginBottom: JARAK.xl,

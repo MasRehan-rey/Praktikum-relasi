@@ -10,6 +10,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Ionicons } from '@expo/vector-icons';
 import CategoryChip from '@/components/CategoryChip';
 import CustomButton from '@/components/CustomButton';
 import ProfileImage from '@/components/ProfileImage';
@@ -18,8 +20,14 @@ import {
   JARAK,
   KATEGORI_KONTAK,
   RADIUS,
+  UKURAN_IKON,
 } from '@/constants/warna';
-import { PRESET_FOTO, validasiInputKontak } from '@/data/kontak';
+import {
+  formatTanggalLahir,
+  parseTanggalLahirIso,
+  PRESET_FOTO,
+  validasiInputKontak,
+} from '@/data/kontak';
 import { useTema } from '@/hooks/useRelasi';
 
 /**
@@ -89,6 +97,11 @@ export default function ContactForm({
   const [image, setImage] = useState(dataAwal?.image ?? PRESET_FOTO[0]);
   const [category, setCategory] = useState(dataAwal?.category || 'Personal');
   const [isFavorite, setIsFavorite] = useState(Boolean(dataAwal?.isFavorite));
+  const [birthday, setBirthday] = useState(dataAwal?.birthday || '');
+  const [birthdayReminderEnabled, setBirthdayReminderEnabled] = useState(
+    Boolean(dataAwal?.birthdayReminderEnabled)
+  );
+  const [tampilDatePicker, setTampilDatePicker] = useState(false);
   const [notes, setNotes] = useState(dataAwal?.notes || '');
 
   const [galat, setGalat] = useState({});
@@ -100,18 +113,42 @@ export default function ContactForm({
     }
   };
 
+  const tanggalPickerValue = useMemo(() => {
+    const iso = parseTanggalLahirIso(birthday);
+    if (iso) {
+      const [t, b, h] = iso.split('-').map(Number);
+      return new Date(t, b - 1, h);
+    }
+    return new Date(1995, 0, 1);
+  }, [birthday]);
+
+  const tanganiPilihTanggal = (event, tanggalDipilih) => {
+    if (Platform.OS === 'android') {
+      setTampilDatePicker(false);
+    }
+    if (event?.type === 'dismissed' || !tanggalDipilih) {
+      return;
+    }
+    const iso = parseTanggalLahirIso(tanggalDipilih);
+    setBirthday(iso);
+    hapusGalatKolom('birthday');
+  };
+
   const tanganiSimpan = async () => {
     const hasilValidasi = validasiInputKontak({
       firstName,
       lastName,
       email,
       phone,
+      birthday,
     });
 
     if (Object.keys(hasilValidasi).length > 0) {
       setGalat(hasilValidasi);
       return;
     }
+
+    const birthdayIso = parseTanggalLahirIso(birthday);
 
     setSedangMenyimpan(true);
     try {
@@ -130,6 +167,8 @@ export default function ContactForm({
         },
         category,
         isFavorite,
+        birthday: birthdayIso,
+        birthdayReminderEnabled: Boolean(birthdayIso && birthdayReminderEnabled),
         notes: notes.trim(),
       });
     } finally {
@@ -288,6 +327,104 @@ export default function ContactForm({
           />
 
           <View style={styles.grupInput}>
+            <Text style={styles.label}>Tanggal Lahir (YYYY-MM-DD)</Text>
+            <View style={styles.barisTanggal}>
+              <TextInput
+                value={birthday}
+                onChangeText={(v) => {
+                  setBirthday(v);
+                  hapusGalatKolom('birthday');
+                  if (!v.trim()) {
+                    setBirthdayReminderEnabled(false);
+                  }
+                }}
+                placeholder="Contoh: 1995-12-15"
+                placeholderTextColor={warna.teksRedup}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[
+                  styles.input,
+                  styles.inputTanggal,
+                  galat.birthday && styles.inputGalat,
+                ]}
+              />
+              <Pressable
+                onPress={() => setTampilDatePicker((v) => !v)}
+                style={styles.tombolKalender}
+              >
+                <Ionicons
+                  name="calendar-outline"
+                  size={UKURAN_IKON.md}
+                  color={warna.utama}
+                />
+              </Pressable>
+              {birthday ? (
+                <Pressable
+                  onPress={() => {
+                    setBirthday('');
+                    setBirthdayReminderEnabled(false);
+                    hapusGalatKolom('birthday');
+                  }}
+                  style={styles.tombolHapusTanggal}
+                >
+                  <Ionicons
+                    name="close-circle-outline"
+                    size={UKURAN_IKON.md}
+                    color={warna.teksRedup}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+            {birthday && !galat.birthday && parseTanggalLahirIso(birthday) ? (
+              <Text style={styles.pratinjauTanggal}>
+                Terbaca: {formatTanggalLahir(birthday)}
+              </Text>
+            ) : null}
+            {galat.birthday ? (
+              <Text style={styles.teksGalat}>{galat.birthday}</Text>
+            ) : null}
+
+            {tampilDatePicker ? (
+              <View style={styles.wadahDatePicker}>
+                <DateTimePicker
+                  value={tanggalPickerValue}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  maximumDate={new Date()}
+                  minimumDate={new Date(1900, 0, 1)}
+                  onChange={tanganiPilihTanggal}
+                />
+                {Platform.OS === 'ios' ? (
+                  <Pressable
+                    onPress={() => setTampilDatePicker(false)}
+                    style={styles.tombolSelesaiTanggal}
+                  >
+                    <Text style={styles.teksSelesaiTanggal}>Selesai</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.barisSakelar}>
+            <View style={styles.teksSakelar}>
+              <Text style={styles.labelSakelar}>Pengingat Ulang Tahun</Text>
+              <Text style={styles.sublabelSakelar}>
+                {parseTanggalLahirIso(birthday)
+                  ? 'Notifikasi lokal akan dijadwalkan H-1 pukul 09:00'
+                  : 'Isi tanggal lahir terlebih dahulu untuk mengaktifkan'}
+              </Text>
+            </View>
+            <Switch
+              value={birthdayReminderEnabled}
+              disabled={!parseTanggalLahirIso(birthday)}
+              onValueChange={setBirthdayReminderEnabled}
+              trackColor={{ false: warna.garis, true: warna.utama }}
+              thumbColor={warna.putih}
+            />
+          </View>
+
+          <View style={styles.grupInput}>
             <Text style={styles.label}>Kategori</Text>
             <View style={styles.wadahKategori}>
               {KATEGORI_KONTAK.map((kat) => (
@@ -441,6 +578,56 @@ function buatGaya(warna) {
       fontSize: 12,
       color: warna.bahaya,
       marginTop: 4,
+    },
+    barisTanggal: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: JARAK.sm,
+    },
+    inputTanggal: {
+      flex: 1,
+    },
+    tombolKalender: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      backgroundColor: warna.utamaMuda,
+      borderWidth: 1,
+      borderColor: warna.utamaGaris,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tombolHapusTanggal: {
+      width: 40,
+      height: 44,
+      borderRadius: RADIUS.md,
+      backgroundColor: warna.permukaanLembut,
+      borderWidth: 1,
+      borderColor: warna.garis,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pratinjauTanggal: {
+      fontSize: 12,
+      color: warna.utama,
+      fontWeight: '600',
+      marginTop: 4,
+    },
+    wadahDatePicker: {
+      marginTop: JARAK.sm,
+      backgroundColor: warna.permukaanLembut,
+      borderRadius: RADIUS.md,
+      padding: JARAK.sm,
+    },
+    tombolSelesaiTanggal: {
+      alignSelf: 'flex-end',
+      paddingHorizontal: JARAK.md,
+      paddingVertical: 6,
+    },
+    teksSelesaiTanggal: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: warna.utama,
     },
     wadahKategori: {
       flexDirection: 'row',

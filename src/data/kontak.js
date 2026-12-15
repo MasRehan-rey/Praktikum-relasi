@@ -1,4 +1,4 @@
-import { KATEGORI_KONTAK } from '../constants/warna.js';
+import { JENIS_INTERAKSI, KATEGORI_KONTAK } from '../constants/warna.js';
 
 /**
  * Koleksi foto portrait manusia sungguhan dari layanan publik randomuser.me
@@ -31,6 +31,8 @@ export const DAFTAR_KONTAK = [
     address: { city: 'Phoenix' },
     category: 'Work',
     isFavorite: true,
+    birthday: '1995-12-15',
+    birthdayReminderEnabled: false,
     notes: 'PIC kolaborasi penjualan kuartal Q3. Biasanya merespons cepat melalui WhatsApp.',
     createdAt: '2026-12-14T09:00:00.000Z',
   },
@@ -45,6 +47,8 @@ export const DAFTAR_KONTAK = [
     address: { city: 'Houston' },
     category: 'Work',
     isFavorite: false,
+    birthday: '1994-12-18',
+    birthdayReminderEnabled: false,
     notes: 'Tim dukungan teknis integrasi sistem.',
     createdAt: '2026-12-13T16:30:00.000Z',
   },
@@ -59,6 +63,8 @@ export const DAFTAR_KONTAK = [
     address: { city: 'Washington' },
     category: 'Business',
     isFavorite: true,
+    birthday: '1993-12-21',
+    birthdayReminderEnabled: false,
     notes: 'Konsultan laporan pajak dan pembukuan tahunan.',
     createdAt: '2026-12-12T14:20:00.000Z',
   },
@@ -464,6 +470,8 @@ export function normalisasiKontak(kontak, indeks = 0) {
     ? aman.category
     : 'Other';
 
+  const tanggalLahir = parseTanggalLahirIso(aman.birthday);
+
   return {
     id: aman.id ?? `kontak-${indeks + 1}`,
     firstName,
@@ -498,6 +506,8 @@ export function normalisasiKontak(kontak, indeks = 0) {
     },
     category: kategoriValid,
     isFavorite: Boolean(aman.isFavorite),
+    birthday: tanggalLahir,
+    birthdayReminderEnabled: Boolean(tanggalLahir && aman.birthdayReminderEnabled),
     notes: typeof aman.notes === 'string' ? aman.notes : '',
     createdAt:
       typeof aman.createdAt === 'string' && !Number.isNaN(Date.parse(aman.createdAt))
@@ -516,6 +526,7 @@ export function validasiInputKontak(form) {
   const lastName = String(form?.lastName || '').trim();
   const email = String(form?.email || '').trim();
   const phone = String(form?.phone || '').trim();
+  const birthday = String(form?.birthday || '').trim();
 
   if (!firstName) {
     galat.firstName = 'Nama depan wajib diisi.';
@@ -534,6 +545,13 @@ export function validasiInputKontak(form) {
     galat.phone = 'Nomor telepon wajib diisi.';
   } else if (digitTelepon.length < 7) {
     galat.phone = 'Nomor telepon minimal terdiri dari 7 angka.';
+  }
+
+  if (birthday) {
+    const pesanLahir = validasiTanggalLahir(birthday);
+    if (pesanLahir) {
+      galat.birthday = pesanLahir;
+    }
   }
 
   return galat;
@@ -649,4 +667,400 @@ export function hitungStatistikKontak(daftar) {
     terbaruDitambahkan,
     favoritDaftar,
   };
+}
+
+const NAMA_BULAN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+function adalahTahunKabisat(tahun) {
+  return (tahun % 4 === 0 && tahun % 100 !== 0) || tahun % 400 === 0;
+}
+
+function jumlahHariDiBulan(tahun, bulan1Sampai12) {
+  return new Date(tahun, bulan1Sampai12, 0).getDate();
+}
+
+/**
+ * Mengubah nilai tanggal lahir (YYYY-MM-DD, YYYYMMDD, atau ISO) menjadi string YYYY-MM-DD valid.
+ */
+export function parseTanggalLahirIso(nilai) {
+  if (!nilai) {
+    return '';
+  }
+
+  if (nilai instanceof Date && !Number.isNaN(nilai.getTime())) {
+    const t = nilai.getFullYear();
+    const b = String(nilai.getMonth() + 1).padStart(2, '0');
+    const h = String(nilai.getDate()).padStart(2, '0');
+    return `${t}-${b}-${h}`;
+  }
+
+  const mentah = String(nilai).trim();
+  if (!mentah) {
+    return '';
+  }
+
+  let tahun;
+  let bulan;
+  let hari;
+
+  const cocokIso = mentah.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const cocokPadat = mentah.match(/^(\d{4})(\d{2})(\d{2})$/);
+
+  if (cocokIso) {
+    tahun = Number(cocokIso[1]);
+    bulan = Number(cocokIso[2]);
+    hari = Number(cocokIso[3]);
+  } else if (cocokPadat) {
+    tahun = Number(cocokPadat[1]);
+    bulan = Number(cocokPadat[2]);
+    hari = Number(cocokPadat[3]);
+  } else {
+    return '';
+  }
+
+  if (
+    !Number.isInteger(tahun) ||
+    !Number.isInteger(bulan) ||
+    !Number.isInteger(hari) ||
+    tahun < 1900 ||
+    bulan < 1 ||
+    bulan > 12 ||
+    hari < 1 ||
+    hari > jumlahHariDiBulan(tahun, bulan)
+  ) {
+    return '';
+  }
+
+  return `${String(tahun).padStart(4, '0')}-${String(bulan).padStart(2, '0')}-${String(hari).padStart(2, '0')}`;
+}
+
+/**
+ * Memvalidasi string tanggal lahir agar berformat YYYY-MM-DD dan tidak di masa depan.
+ */
+export function validasiTanggalLahir(teks) {
+  const mentah = String(teks || '').trim();
+  if (!mentah) {
+    return null;
+  }
+
+  const iso = parseTanggalLahirIso(mentah);
+  if (!iso) {
+    return 'Format tanggal lahir tidak valid (gunakan YYYY-MM-DD).';
+  }
+
+  const [tahun, bulan, hari] = iso.split('-').map(Number);
+  const tanggal = new Date(tahun, bulan - 1, hari);
+  const hariIni = new Date();
+  const batasHariIni = new Date(
+    hariIni.getFullYear(),
+    hariIni.getMonth(),
+    hariIni.getDate()
+  );
+
+  if (tanggal > batasHariIni) {
+    return 'Tanggal lahir tidak boleh melebihi hari ini.';
+  }
+
+  return null;
+}
+
+/**
+ * Memformat tanggal lahir YYYY-MM-DD menjadi tampilan ringkas seperti "15 Des 1995".
+ */
+export function formatTanggalLahir(iso) {
+  const valid = parseTanggalLahirIso(iso);
+  if (!valid) {
+    return 'Belum diisi';
+  }
+  const [tahun, bulan, hari] = valid.split('-').map(Number);
+  return `${hari} ${NAMA_BULAN[bulan - 1]} ${tahun}`;
+}
+
+/**
+ * Menghitung sisa hari menuju ulang tahun berikutnya secara akurat termasuk pergantian tahun.
+ */
+export function hitungHariMenujuUlangTahun(birthdayIso, referensi = new Date()) {
+  const valid = parseTanggalLahirIso(birthdayIso);
+  if (!valid) {
+    return null;
+  }
+
+  const [tahunLahir, bulanLahir, hariLahir] = valid.split('-').map(Number);
+  const refAwal = new Date(
+    referensi.getFullYear(),
+    referensi.getMonth(),
+    referensi.getDate()
+  );
+
+  const buatTanggalDiTahun = (tahunTarget) => {
+    const hariAman =
+      bulanLahir === 2 && hariLahir === 29 && !adalahTahunKabisat(tahunTarget)
+        ? 28
+        : hariLahir;
+    return new Date(tahunTarget, bulanLahir - 1, hariAman);
+  };
+
+  let tahunTarget = refAwal.getFullYear();
+  let tanggalBerikutnya = buatTanggalDiTahun(tahunTarget);
+
+  if (tanggalBerikutnya < refAwal) {
+    tahunTarget += 1;
+    tanggalBerikutnya = buatTanggalDiTahun(tahunTarget);
+  }
+
+  const selisihMs = tanggalBerikutnya.getTime() - refAwal.getTime();
+  const hariTersisa = Math.round(selisihMs / (1000 * 60 * 60 * 24));
+  const usiaBerikutnya = tahunTarget - tahunLahir;
+
+  return {
+    hariTersisa,
+    tanggalBerikutnya,
+    usiaBerikutnya,
+    adalahHariIni: hariTersisa === 0,
+    adalahMingguIni: hariTersisa >= 1 && hariTersisa <= 7,
+  };
+}
+
+/**
+ * Mengelompokkan kontak yang memiliki tanggal lahir menjadi Hari Ini, 7 Hari Ke Depan,
+ * dan Mendatang, terurut berdasarkan jarak hari terdekat.
+ */
+export function kelompokkanUlangTahun(daftar, referensi = new Date()) {
+  const aman = Array.isArray(daftar) ? daftar.map(normalisasiKontak) : [];
+
+  const denganInfo = aman
+    .map((kontak) => {
+      if (!kontak.birthday) {
+        return null;
+      }
+      const info = hitungHariMenujuUlangTahun(kontak.birthday, referensi);
+      if (!info) {
+        return null;
+      }
+      return { kontak, info };
+    })
+    .filter(Boolean)
+    .sort((a, b) => {
+      if (a.info.hariTersisa !== b.info.hariTersisa) {
+        return a.info.hariTersisa - b.info.hariTersisa;
+      }
+      return a.kontak.firstName.localeCompare(b.kontak.firstName);
+    });
+
+  return {
+    hariIni: denganInfo.filter((x) => x.info.hariTersisa === 0),
+    tujuhHari: denganInfo.filter(
+      (x) => x.info.hariTersisa >= 1 && x.info.hariTersisa <= 7
+    ),
+    mendatang: denganInfo.filter((x) => x.info.hariTersisa > 7),
+    semua: denganInfo,
+  };
+}
+
+/**
+ * Menormalkan satu entri riwayat interaksi agar selalu aman dirender dan disimpan.
+ */
+export function normalisasiInteraksi(item, indeks = 0) {
+  const aman = item && typeof item === 'object' ? item : {};
+  const daftarJenisValid = JENIS_INTERAKSI.map((j) => j.nilai);
+  const type = daftarJenisValid.includes(aman.type) ? aman.type : 'Other';
+
+  return {
+    id: aman.id ?? `interaksi-${Date.now()}-${indeks}`,
+    contactId: String(aman.contactId ?? ''),
+    type,
+    dateTime:
+      typeof aman.dateTime === 'string' && !Number.isNaN(Date.parse(aman.dateTime))
+        ? aman.dateTime
+        : new Date().toISOString(),
+    title:
+      typeof aman.title === 'string' && aman.title.trim()
+        ? aman.title.trim()
+        : type,
+    notes: typeof aman.notes === 'string' ? aman.notes.trim() : '',
+  };
+}
+
+/**
+ * Mengurutkan riwayat interaksi dari aktivitas terbaru ke terlama.
+ */
+export function urutkanInteraksiTerbaru(daftar) {
+  if (!Array.isArray(daftar)) {
+    return [];
+  }
+  return [...daftar]
+    .map(normalisasiInteraksi)
+    .sort((a, b) => (Date.parse(b.dateTime) || 0) - (Date.parse(a.dateTime) || 0));
+}
+
+/**
+ * Memformat ISO timestamp interaksi menjadi "15 Des 2026 • 09:45".
+ */
+export function formatWaktuInteraksi(iso) {
+  const waktu = new Date(iso);
+  if (Number.isNaN(waktu.getTime())) {
+    return 'Waktu tidak diketahui';
+  }
+  const hari = waktu.getDate();
+  const bulan = NAMA_BULAN[waktu.getMonth()];
+  const tahun = waktu.getFullYear();
+  const jam = String(waktu.getHours()).padStart(2, '0');
+  const menit = String(waktu.getMinutes()).padStart(2, '0');
+  return `${hari} ${bulan} ${tahun} • ${jam}:${menit}`;
+}
+
+/**
+ * Membuat kunci kanonis untuk pasangan dua ID kontak (tidak bergantung urutan).
+ */
+export function buatKunciPasangan(idA, idB) {
+  return [String(idA), String(idB)].sort((a, b) => a.localeCompare(b)).join('::');
+}
+
+/**
+ * Menormalkan nama lengkap untuk perbandingan duplikat (hapus tanda baca & spasi berlebih).
+ */
+export function normalisasiNamaLengkap(firstName = '', lastName = '') {
+  return `${firstName} ${lastName}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Menormalkan nomor telepon menjadi deretan angka kanonis untuk deteksi duplikat.
+ */
+export function normalisasiTelepon(phone = '') {
+  let digit = String(phone).replace(/\D/g, '');
+  if (!digit) {
+    return '';
+  }
+  if (digit.startsWith('0') && digit.length >= 8) {
+    digit = `62${digit.slice(1)}`;
+  }
+  return digit;
+}
+
+/**
+ * Menormalkan alamat email untuk deteksi duplikat.
+ */
+export function normalisasiEmail(email = '') {
+  return String(email).trim().toLowerCase();
+}
+
+/**
+ * Mendeteksi pasangan kontak yang berpotensi duplikat berdasarkan telepon, email,
+ * atau kombinasi nama lengkap yang sama setelah normalisasi.
+ */
+export function deteksiKontakDuplikat(daftar, daftarDiabaikan = []) {
+  const aman = Array.isArray(daftar) ? daftar.map(normalisasiKontak) : [];
+  const himpunanAbaikan = new Set(
+    Array.isArray(daftarDiabaikan) ? daftarDiabaikan.map(String) : []
+  );
+
+  const hasil = [];
+
+  for (let i = 0; i < aman.length; i += 1) {
+    for (let j = i + 1; j < aman.length; j += 1) {
+      const a = aman[i];
+      const b = aman[j];
+      const kunciPasangan = buatKunciPasangan(a.id, b.id);
+
+      if (himpunanAbaikan.has(kunciPasangan)) {
+        continue;
+      }
+
+      const alasan = [];
+      const telA = normalisasiTelepon(a.phone);
+      const telB = normalisasiTelepon(b.phone);
+      if (telA.length >= 7 && telA === telB) {
+        alasan.push('Nomor telepon sama');
+      }
+
+      const emailA = normalisasiEmail(a.email);
+      const emailB = normalisasiEmail(b.email);
+      if (emailA && emailA === emailB) {
+        alasan.push('Email sama');
+      }
+
+      const namaA = normalisasiNamaLengkap(a.firstName, a.lastName);
+      const namaB = normalisasiNamaLengkap(b.firstName, b.lastName);
+      if (namaA && namaA === namaB) {
+        alasan.push('Nama lengkap sama');
+      }
+
+      if (alasan.length > 0) {
+        hasil.push({
+          kunciPasangan,
+          kontakA: a,
+          kontakB: b,
+          alasan,
+        });
+      }
+    }
+  }
+
+  return hasil;
+}
+
+/**
+ * Menggabungkan dua objek kontak berdasarkan pilihan pengguna sambil mempertahankan
+ * status favorit dan menggabungkan catatan tanpa duplikasi.
+ */
+export function gabungkanDuaKontakObjek(kontakA, kontakB, pilihan = {}) {
+  const ambil = (kunci, nilaiA, nilaiB) =>
+    pilihan[kunci] === 'B' ? nilaiB : nilaiA;
+
+  const catatanA = (kontakA.notes || '').trim();
+  const catatanB = (kontakB.notes || '').trim();
+  let catatanGabung = '';
+
+  if (catatanA && catatanB) {
+    catatanGabung =
+      catatanA === catatanB ? catatanA : `${catatanA}\n---\n${catatanB}`;
+  } else {
+    catatanGabung = catatanA || catatanB;
+  }
+
+  const tanggalLahir =
+    ambil('birthday', kontakA.birthday, kontakB.birthday) ||
+    kontakA.birthday ||
+    kontakB.birthday;
+
+  return normalisasiKontak({
+    ...kontakA,
+    firstName: ambil('firstName', kontakA.firstName, kontakB.firstName),
+    lastName: ambil('lastName', kontakA.lastName, kontakB.lastName),
+    email: ambil('email', kontakA.email, kontakB.email),
+    phone: ambil('phone', kontakA.phone, kontakB.phone),
+    image: ambil('image', kontakA.image, kontakB.image),
+    company: {
+      title: ambil('companyTitle', kontakA.company.title, kontakB.company.title),
+      name: ambil('companyName', kontakA.company.name, kontakB.company.name),
+    },
+    address: {
+      city: ambil('city', kontakA.address.city, kontakB.address.city),
+    },
+    category: ambil('category', kontakA.category, kontakB.category),
+    birthday: tanggalLahir,
+    birthdayReminderEnabled: Boolean(
+      tanggalLahir &&
+        (kontakA.birthdayReminderEnabled || kontakB.birthdayReminderEnabled)
+    ),
+    isFavorite: Boolean(kontakA.isFavorite || kontakB.isFavorite),
+    notes: catatanGabung,
+  });
 }

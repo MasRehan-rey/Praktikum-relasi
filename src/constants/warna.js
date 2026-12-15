@@ -76,6 +76,15 @@ export const OPSI_URUTAN = [
   { nilai: 'oldest', label: 'Terlama' },
 ];
 
+export const JENIS_INTERAKSI = [
+  { nilai: 'Phone Call', ikon: 'call-outline' },
+  { nilai: 'WhatsApp', ikon: 'logo-whatsapp' },
+  { nilai: 'Email', ikon: 'mail-outline' },
+  { nilai: 'Meeting', ikon: 'people-outline' },
+  { nilai: 'Message', ikon: 'chatbubble-outline' },
+  { nilai: 'Other', ikon: 'ellipsis-horizontal-circle-outline' },
+];
+
 export const JARAK = {
   xs: 4,
   sm: 8,

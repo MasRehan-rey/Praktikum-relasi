@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { BAYANGAN, JARAK, RADIUS, UKURAN_IKON } from '@/constants/warna';
@@ -19,8 +20,10 @@ import { useRelasi } from '@/hooks/useRelasi';
  * serta melihat informasi aplikasi Relasi.
  */
 export default function SettingsScreen() {
+  const router = useRouter();
   const {
     daftarKontak,
+    riwayatInteraksi,
     adalahGelap,
     warna,
     toggleTema,
@@ -82,6 +85,93 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.kartu}>
+          <Text style={styles.judulBagian}>Smart Contacts & Data Management</Text>
+
+          <Pressable
+            onPress={() => router.push('/pengelola-data')}
+            style={({ pressed }) => [
+              styles.barisPengaturan,
+              styles.barisBergaris,
+              pressed && styles.barisTekan,
+            ]}
+          >
+            <View style={styles.lingkaranIkon}>
+              <Ionicons
+                name="folder-open-outline"
+                size={UKURAN_IKON.md}
+                color={warna.utama}
+              />
+            </View>
+            <View style={styles.infoBaris}>
+              <Text style={styles.judulBaris}>Data Management</Text>
+              <Text style={styles.subjudulBaris}>
+                Import & Export CSV/VCF, Backup & Restore JSON
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={UKURAN_IKON.sm}
+              color={warna.teksRedup}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/duplikat')}
+            style={({ pressed }) => [
+              styles.barisPengaturan,
+              styles.barisBergaris,
+              pressed && styles.barisTekan,
+            ]}
+          >
+            <View style={styles.lingkaranIkon}>
+              <Ionicons
+                name="git-merge-outline"
+                size={UKURAN_IKON.md}
+                color={warna.utama}
+              />
+            </View>
+            <View style={styles.infoBaris}>
+              <Text style={styles.judulBaris}>Deteksi Kontak Duplikat</Text>
+              <Text style={styles.subjudulBaris}>
+                Cari, abaikan, atau gabungkan kontak ganda dengan aman
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={UKURAN_IKON.sm}
+              color={warna.teksRedup}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/ulang-tahun')}
+            style={({ pressed }) => [
+              styles.barisPengaturan,
+              pressed && styles.barisTekan,
+            ]}
+          >
+            <View style={styles.lingkaranIkon}>
+              <Ionicons
+                name="gift-outline"
+                size={UKURAN_IKON.md}
+                color={warna.utama}
+              />
+            </View>
+            <View style={styles.infoBaris}>
+              <Text style={styles.judulBaris}>Birthday Reminder</Text>
+              <Text style={styles.subjudulBaris}>
+                Lihat jadwal ulang tahun & kelola notifikasi H-1
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={UKURAN_IKON.sm}
+              color={warna.teksRedup}
+            />
+          </Pressable>
+        </View>
+
+        <View style={styles.kartu}>
           <Text style={styles.judulBagian}>Penyimpanan & Data</Text>
 
           <View style={[styles.barisPengaturan, styles.barisBergaris]}>
@@ -95,7 +185,7 @@ export default function SettingsScreen() {
             <View style={styles.infoBaris}>
               <Text style={styles.judulBaris}>Penyimpanan Permanen Lokal</Text>
               <Text style={styles.subjudulBaris}>
-                {daftarKontak.length} kontak tersimpan di AsyncStorage beserta cache gambar disk
+                {daftarKontak.length} kontak & {riwayatInteraksi.length} riwayat interaksi tersimpan di AsyncStorage
               </Text>
             </View>
           </View>
