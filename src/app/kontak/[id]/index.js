@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -15,8 +15,12 @@ import { Ionicons } from '@expo/vector-icons';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import CustomButton from '@/components/CustomButton';
 import EmptyState from '@/components/EmptyState';
+import InteractionForm from '@/components/InteractionForm';
+import InteractionTimeline from '@/components/InteractionTimeline';
+import { LayarError, LayarMemuat } from '@/components/LayarStatus';
 import ProfileImage from '@/components/ProfileImage';
 import { BAYANGAN, JARAK, RADIUS, UKURAN_IKON } from '@/constants/warna';
+import { formatTanggalLahir } from '@/data/kontak';
 import { useRelasi } from '@/hooks/useRelasi';
 
 /**
@@ -37,26 +41,77 @@ function BarisDetail({ ikon, label, nilai, terakhir = false, styles, warna }) {
 }
 
 /**
- * Halaman Detail Kontak lengkap dengan Quick Actions (Call, WhatsApp, Email),
- * catatan pribadi yang dapat diedit, tombol favorit, edit, dan hapus kontak.
+ * Halaman Detail Kontak lengkap dengan Quick Actions, Birthday, Catatan Pribadi,
+ * Interaction History Timeline, Edit, dan Hapus Kontak.
  */
 export default function DetailKontakScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const {
     ambilKontakById,
+    ambilRiwayatKontak,
     toggleFavorit,
     hapusKontak,
     perbaruiCatatan,
+    tambahInteraksi,
+    ubahInteraksi,
+    hapusInteraksi,
+    sinkronkanDetailDariApi,
     warna,
   } = useRelasi();
 
-  const kontak = ambilKontakById(id);
+  const kontakLokal = ambilKontakById(id);
+  const [kontakApi, setKontakApi] = useState(null);
+  const [memuatDetail, setMemuatDetail] = useState(false);
+  const [pesanErrorDetail, setPesanErrorDetail] = useState('');
+
+  const kontak = kontakLokal || kontakApi;
+
+  const muatDetail = useCallback(async () => {
+    const idStr = String(id ?? '');
+    if (!/^\d+$/.test(idStr)) {
+      return;
+    }
+
+    if (!kontakLokal) {
+      setMemuatDetail(true);
+    }
+    setPesanErrorDetail('');
+    try {
+      const hasil = await sinkronkanDetailDariApi(idStr);
+      if (hasil) {
+        setKontakApi(hasil);
+      }
+    } catch (galat) {
+      if (!kontakLokal) {
+        setPesanErrorDetail(galat?.message || 'Gagal memuat detail kontak.');
+      }
+    } finally {
+      setMemuatDetail(false);
+    }
+  }, [id, kontakLokal, sinkronkanDetailDariApi]);
+
+  useEffect(() => {
+    muatDetail();
+  }, [id]);
+
+  const riwayat = useMemo(
+    () => (kontak ? ambilRiwayatKontak(kontak.id) : []),
+    [kontak, ambilRiwayatKontak]
+  );
+
   const styles = useMemo(() => buatGaya(warna), [warna]);
 
   const [sedangEditCatatan, setSedangEditCatatan] = useState(false);
   const [catatanDraft, setCatatanDraft] = useState(kontak?.notes || '');
   const [tampilDialogHapus, setTampilDialogHapus] = useState(false);
+
+  const [tampilFormInteraksi, setTampilFormInteraksi] = useState(false);
+  const [interaksiDiedit, setInteraksiDiedit] = useState(null);
+  const [jenisInteraksiDefault, setJenisInteraksiDefault] =
+    useState('Phone Call');
+  const [interaksiDihapus, setInteraksiDihapus] = useState(null);
+  const [konfirmasiCatatAksi, setKonfirmasiCatatAksi] = useState(null);
 
   useEffect(() => {
     setCatatanDraft(kontak?.notes || '');
@@ -87,10 +142,14 @@ export default function DetailKontakScreen() {
     try {
       const didukung = await Linking.canOpenURL(url);
       if (!didukung) {
-        Alert.alert('Tidak Didukung', 'Perangkat tidak dapat membuka aplikasi telepon.');
+        Alert.alert(
+          'Tidak Didukung',
+          'Perangkat tidak dapat membuka aplikasi telepon.'
+        );
         return;
       }
       await Linking.openURL(url);
+      setKonfirmasiCatatAksi('Phone Call');
     } catch {
       Alert.alert('Gagal', 'Tidak dapat membuka aplikasi telepon.');
     }
@@ -115,6 +174,7 @@ export default function DetailKontakScreen() {
     const url = `https://wa.me/${digit}`;
     try {
       await Linking.openURL(url);
+      setKonfirmasiCatatAksi('WhatsApp');
     } catch {
       Alert.alert('Gagal', 'Tidak dapat membuka WhatsApp pada perangkat ini.');
     }
@@ -134,10 +194,14 @@ export default function DetailKontakScreen() {
     try {
       const didukung = await Linking.canOpenURL(url);
       if (!didukung) {
-        Alert.alert('Tidak Didukung', 'Perangkat tidak memiliki aplikasi email.');
+        Alert.alert(
+          'Tidak Didukung',
+          'Perangkat tidak memiliki aplikasi email.'
+        );
         return;
       }
       await Linking.openURL(url);
+      setKonfirmasiCatatAksi('Email');
     } catch {
       Alert.alert('Gagal', 'Tidak dapat membuka aplikasi email.');
     }
@@ -159,6 +223,42 @@ export default function DetailKontakScreen() {
     await hapusKontak(kontak.id);
     kembali();
   };
+
+  const bukaTambahInteraksi = (jenis = 'Phone Call') => {
+    setInteraksiDiedit(null);
+    setJenisInteraksiDefault(jenis);
+    setTampilFormInteraksi(true);
+  };
+
+  const simpanInteraksi = async (data) => {
+    if (!kontak) {
+      return;
+    }
+    if (interaksiDiedit?.id) {
+      await ubahInteraksi(interaksiDiedit.id, data);
+    } else {
+      await tambahInteraksi({
+        ...data,
+        contactId: String(kontak.id),
+      });
+    }
+    setTampilFormInteraksi(false);
+    setInteraksiDiedit(null);
+  };
+
+  const konfirmasiHapusInteraksi = async () => {
+    if (!interaksiDihapus) {
+      return;
+    }
+    await hapusInteraksi(interaksiDihapus.id);
+    setInteraksiDihapus(null);
+  };
+
+  const nilaiUlangTahun = kontak?.birthday
+    ? `${formatTanggalLahir(kontak.birthday)}${
+        kontak.birthdayReminderEnabled ? ' (Pengingat Aktif)' : ''
+      }`
+    : 'Belum diisi';
 
   return (
     <SafeAreaView style={styles.layar} edges={['top', 'left', 'right']}>
@@ -224,7 +324,11 @@ export default function DetailKontakScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {!kontak ? (
+        {memuatDetail && !kontak ? (
+          <LayarMemuat />
+        ) : pesanErrorDetail && !kontak ? (
+          <LayarError pesan={pesanErrorDetail} onCobaLagi={muatDetail} />
+        ) : !kontak ? (
           <EmptyState
             tipe="empty"
             ikon="person-remove-outline"
@@ -273,7 +377,7 @@ export default function DetailKontakScreen() {
                       color={warna.utama}
                     />
                   </View>
-                  <Text style={styles.labelAksiCepat}>Call</Text>
+                  <Text style={styles.labelAksiCepat}>Telepon</Text>
                 </Pressable>
 
                 <Pressable
@@ -316,6 +420,13 @@ export default function DetailKontakScreen() {
               <Text style={styles.judulBagian}>Informasi Kontak</Text>
 
               <BarisDetail
+                ikon="person-outline"
+                label="Umur"
+                nilai={kontak.age ? `${kontak.age} tahun` : 'Belum diisi'}
+                styles={styles}
+                warna={warna}
+              />
+              <BarisDetail
                 ikon="call-outline"
                 label="Nomor Telepon"
                 nilai={kontak.phone}
@@ -331,8 +442,12 @@ export default function DetailKontakScreen() {
               />
               <BarisDetail
                 ikon="briefcase-outline"
-                label="Jabatan"
-                nilai={kontak.company.title}
+                label="Jabatan & Departemen"
+                nilai={
+                  kontak.company.department
+                    ? `${kontak.company.title} • ${kontak.company.department}`
+                    : kontak.company.title
+                }
                 styles={styles}
                 warna={warna}
               />
@@ -344,9 +459,27 @@ export default function DetailKontakScreen() {
                 warna={warna}
               />
               <BarisDetail
+                ikon="school-outline"
+                label="Universitas"
+                nilai={kontak.university}
+                styles={styles}
+                warna={warna}
+              />
+              <BarisDetail
                 ikon="location-outline"
-                label="Kota"
-                nilai={kontak.address.city}
+                label="Kota & Negara"
+                nilai={
+                  kontak.address.country
+                    ? `${kontak.address.city}, ${kontak.address.country}`
+                    : kontak.address.city
+                }
+                styles={styles}
+                warna={warna}
+              />
+              <BarisDetail
+                ikon="gift-outline"
+                label="Tanggal Lahir"
+                nilai={nilaiUlangTahun}
                 styles={styles}
                 warna={warna}
               />
@@ -361,8 +494,42 @@ export default function DetailKontakScreen() {
             </View>
 
             <View style={styles.kartuBagian}>
-              <View style={styles.kepalaCatatan}>
-                <Text style={styles.judulBagian}>Catatan Pribadi</Text>
+              <View style={styles.kepalaBagianInline}>
+                <Text style={styles.judulBagianTanpaMargin}>
+                  Interaction History ({riwayat.length})
+                </Text>
+
+                {riwayat.length > 0 ? (
+                  <Pressable
+                    onPress={() => router.push(`/kontak/${kontak.id}/riwayat`)}
+                  >
+                    <Text style={styles.tautanUbah}>Lihat Semua</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <View style={styles.tombolLogWadah}>
+                <CustomButton
+                  judul="Log Interaction"
+                  ikon="add-circle-outline"
+                  varian="sekunder"
+                  onPress={() => bukaTambahInteraksi('Phone Call')}
+                />
+              </View>
+
+              <InteractionTimeline
+                riwayat={riwayat.slice(0, 4)}
+                onEdit={(item) => {
+                  setInteraksiDiedit(item);
+                  setTampilFormInteraksi(true);
+                }}
+                onHapus={(item) => setInteraksiDihapus(item)}
+              />
+            </View>
+
+            <View style={styles.kartuBagian}>
+              <View style={styles.kepalaBagianInline}>
+                <Text style={styles.judulBagianTanpaMargin}>Catatan Pribadi</Text>
                 {!sedangEditCatatan ? (
                   <Pressable onPress={() => setSedangEditCatatan(true)}>
                     <Text style={styles.tautanUbah}>
@@ -373,7 +540,7 @@ export default function DetailKontakScreen() {
               </View>
 
               {sedangEditCatatan ? (
-                <View>
+                <View style={styles.wadahEditCatatan}>
                   <TextInput
                     value={catatanDraft}
                     onChangeText={setCatatanDraft}
@@ -427,6 +594,43 @@ export default function DetailKontakScreen() {
           </>
         )}
       </ScrollView>
+
+      <InteractionForm
+        tampil={tampilFormInteraksi}
+        dataAwal={interaksiDiedit}
+        jenisDefault={jenisInteraksiDefault}
+        onSimpan={simpanInteraksi}
+        onBatal={() => {
+          setTampilFormInteraksi(false);
+          setInteraksiDiedit(null);
+        }}
+      />
+
+      <ConfirmDialog
+        tampil={Boolean(konfirmasiCatatAksi)}
+        judul="Catat Interaksi?"
+        pesan={`Apakah Anda ingin mencatat aktivitas ${konfirmasiCatatAksi || ''} bersama ${kontak?.firstName || 'kontak ini'} ke dalam Interaction History?`}
+        labelKonfirmasi="Catat Sekarang"
+        labelBatal="Nanti Saja"
+        varian="utama"
+        onKonfirmasi={() => {
+          const jenis = konfirmasiCatatAksi || 'Phone Call';
+          setKonfirmasiCatatAksi(null);
+          bukaTambahInteraksi(jenis);
+        }}
+        onBatal={() => setKonfirmasiCatatAksi(null)}
+      />
+
+      <ConfirmDialog
+        tampil={Boolean(interaksiDihapus)}
+        judul="Hapus Riwayat Interaksi?"
+        pesan={`Riwayat "${interaksiDihapus?.title || ''}" akan dihapus secara permanen.`}
+        labelKonfirmasi="Hapus"
+        labelBatal="Batal"
+        varian="bahaya"
+        onKonfirmasi={konfirmasiHapusInteraksi}
+        onBatal={() => setInteraksiDihapus(null)}
+      />
 
       <ConfirmDialog
         tampil={tampilDialogHapus}
@@ -610,6 +814,22 @@ function buatGaya(warna) {
       letterSpacing: 0.8,
       marginBottom: JARAK.sm,
     },
+    judulBagianTanpaMargin: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: warna.teksRedup,
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+    },
+    kepalaBagianInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: JARAK.md,
+    },
+    tombolLogWadah: {
+      marginBottom: JARAK.md,
+    },
     barisDetail: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -643,16 +863,13 @@ function buatGaya(warna) {
       fontWeight: '600',
       color: warna.teks,
     },
-    kepalaCatatan: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: JARAK.sm,
-    },
     tautanUbah: {
       fontSize: 12,
       fontWeight: '700',
       color: warna.utama,
+    },
+    wadahEditCatatan: {
+      marginTop: JARAK.xs,
     },
     isiCatatan: {
       fontSize: 14,
@@ -682,3 +899,4 @@ function buatGaya(warna) {
     },
   });
 }
+

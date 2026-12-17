@@ -1,48 +1,69 @@
-# Relasi – Contact Management App
+# Relasi – Smart Contacts & Data Management App
 
-Aplikasi mobile manajemen kontak modern berbasis React Native, Expo SDK 58, dan Expo Router yang dikembangkan dari Tugas Praktikum 1 (Kasus B: Relasi) menjadi aplikasi **Contact Management App** lengkap.
+Aplikasi manajemen kontak modern berbasis React Native, Expo SDK 58, dan Expo Router yang dikembangkan dari Tugas Praktikum 1 (Kasus B: Relasi) dengan modul **Smart Contacts** dan **Data Management**.
 
 ## Deskripsi Aplikasi
 
-**Relasi** membantu pengguna menyimpan, mencari, mengelompokkan, memfavoritkan, dan menghubungi relasi profesional maupun pribadi dalam antarmuka modern minimalis yang mendukung **Light Mode** dan **Dark Mode**.
+**Relasi** memungkinkan pengguna mengelola kontak secara menyeluruh: menyimpan data secara permanen di perangkat, mencatat riwayat interaksi, mengelola pengingat ulang tahun dengan notifikasi lokal, mendeteksi serta menggabungkan kontak duplikat, mengimpor/mengekspor file CSV dan VCF, serta melakukan pencadangan dan pemulihan penuh berbasis JSON dalam tampilan **Light Mode** dan **Dark Mode**.
 
-## Teknologi yang Digunakan
+## Teknologi & Dependency Tambahan
 
-- **React Native** (`0.88.1`)
-- **Expo** (`~58.1.1`, SDK 58)
-- **Expo Router** (`~58.0.34`) — Navigasi Stack dan 5-Tab Bottom Navigation
-- **JavaScript** (ES6+)
-- **@react-native-async-storage/async-storage** (`2.2.0`) — Penyimpanan data permanen lokal
-- **expo-image** (`~58.0.19`) — Pemuatan gambar portrait dengan disk & memory cache
-- **@expo/vector-icons** (`Ionicons`)
-- **react-native-safe-area-context** & **expo-status-bar**
-- **Expo Go** (pengujian pada perangkat Android)
+- **Inti:** React Native (`0.88.1`), Expo (`~58.1.1`, SDK 58), Expo Router (`~58.0.34`), JavaScript
+- **Penyimpanan & Gambar:** `@react-native-async-storage/async-storage`, `expo-image`
+- **Smart Contacts & Data Management (Dependency Tambahan):**
+  - `expo-notifications` (`~58.1.11`) — Penjadwalan notifikasi lokal pengingat ulang tahun
+  - `@react-native-community/datetimepicker` (`9.2.1`) — Pemilih tanggal lahir dan waktu interaksi
+  - `expo-document-picker` (`~58.0.5`) — Pemilih file eksternal CSV, VCF, dan JSON
+  - `expo-file-system` (`~58.0.18`) — Pembacaan dan penulisan file ekspor/backup di perangkat
+  - `expo-sharing` (`~58.0.24`) — Dialog Share sistem untuk menyimpan atau membagikan file CSV, VCF, dan JSON
+- **Ikon & UI:** `@expo/vector-icons` (`Ionicons`), `react-native-safe-area-context`, `expo-status-bar`
 
 ## Daftar Fitur
 
-- **Contact Management (CRUD):** Tambah kontak baru, edit informasi kontak, hapus kontak dengan dialog konfirmasi (`ConfirmDialog`), lihat detail kontak, serta validasi input.
+### Fitur Dasar & Navigasi
 - **5-Tab Bottom Navigation:** `Home`, `Contacts`, `Favorites`, `Insights`, dan `Settings`.
-- **Home Dashboard:** Sapaan pengguna, statistik kontak (`Total Contacts`, `Favorite Contacts`, `Personal Contacts`, `Work Contacts`), pencarian cepat, `Recently Added`, dan `Favorite Contacts`.
-- **Pencarian Real-Time (`SearchBar`):** Cari berdasarkan nama depan, nama belakang, email, nomor telepon, atau nama perusahaan beserta tombol hapus cepat dan empty state.
-- **Pengurutan (4 Opsi):** `Nama A–Z`, `Nama Z–A`, `Terbaru`, dan `Terlama` tanpa memutasi data asli.
-- **Kategori & Filter:** `Personal`, `Family`, `Friends`, `Work`, `Business`, dan `Other`.
-- **Favorite Contacts:** Tombol ikon hati pada kartu dan halaman detail, serta tab khusus `Favorites`.
-- **Quick Actions (`Linking`):** Tombol langsung **Call**, **WhatsApp**, dan **Email** dengan validasi nomor telepon dan email sebelum menjalankan aksi.
-- **Catatan Pribadi:** Menulis dan mengedit catatan pada setiap kontak, baik saat form tambah/edit maupun langsung di halaman detail.
-- **Light Mode & Dark Mode:** Pengaturan tema menyeluruh (background, card, text, input, icon, navigation, modal) yang preferensinya tersimpan permanen.
-- **Foto Portrait Manusia Sungguhan & Fallback Inisial:** Menggunakan foto wajah asli unik per kontak dengan fallback inisial nama otomatis apabila foto gagal dimuat.
+- **CRUD Kontak Lengkap:** Tambah, edit, lihat detail, dan hapus kontak dengan dialog konfirmasi serta validasi input.
+- **Pencarian, 4 Opsi Sorting, Kategori & Favorit:** Pencarian real-time (`firstName`, `lastName`, `email`, `phone`, `company.name`), pengurutan (`Nama A–Z`, `Nama Z–A`, `Terbaru`, `Terlama`), filter 6 kategori, serta tombol favorit.
+- **Quick Actions (`Linking`):** Tombol langsung `Telepon` (`tel:`), `WhatsApp`, dan `Email` (`mailto:`) dengan validasi nomor dan email.
+- **Integrasi DummyJSON API (`src/lib/api.js`) & Pull to Refresh:** Mengambil daftar dan detail kontak (`age`, `company.department`, `university`, `address.country`) dari `https://dummyjson.com/users` beserta komponen `LayarStatus.js` (`LayarMemuat`, `LayarError`).
+- **Light Mode & Dark Mode:** Tema menyeluruh yang tersimpan permanen di `AsyncStorage`.
+- **Foto Portrait Manusia Sungguhan:** Menggunakan foto wajah asli unik per kontak dari `https://randomuser.me/` dengan `cachePolicy="memory-disk"` (`expo-image`) dan fallback inisial nama.
 
-## Sumber Foto Profil
+### Modul Smart Contacts
+1. **Birthday Reminder & Local Notification:**
+   - Field `birthday` (ISO `YYYY-MM-DD`) dan `birthdayReminderEnabled` pada form tambah/edit dengan Date Picker serta validasi.
+   - Halaman khusus **Birthday Reminder** (dapat diakses dari Home Dashboard atau Settings) mengelompokkan ulang tahun **Hari Ini**, **7 Hari Ke Depan**, dan **Mendatang**, termasuk perhitungan akurat lintas pergantian tahun.
+   - Menjadwalkan notifikasi lokal H-1 pukul 09:00, memperbarui jadwal saat tanggal berubah, mencegah jadwal ganda, dan membatalkan notifikasi saat pengingat dimatikan atau kontak dihapus.
+2. **Interaction History:**
+   - Mencatat interaksi bertipe `Phone Call`, `WhatsApp`, `Email`, `Meeting`, `Message`, dan `Other`.
+   - Timeline aktivitas pada halaman Detail Kontak dan halaman riwayat lengkap (`/kontak/[id]/riwayat`), terurut dari aktivitas terbaru.
+   - Mendukung tambah, edit, hapus riwayat, serta konfirmasi opsional pencatatan setelah menjalankan Quick Actions (`Call`, `WhatsApp`, `Email`) tanpa mengklaim deteksi panggilan otomatis.
+3. **Duplicate Contact Detection & Merge:**
+   - Mendeteksi kemungkinan duplikat berdasarkan nomor telepon, email, atau kombinasi nama lengkap setelah normalisasi spasi, huruf, dan tanda baca.
+   - Halaman **Deteksi Duplikat** (diakses dari Contacts atau Settings) menyediakan aksi **Lihat Detail**, **Abaikan**, dan **Gabungkan Kontak**.
+   - Fitur **Merge Contact** membandingkan dua kontak berdampingan per field, menggabungkan catatan, mempertahankan status favorit, memindahkan riwayat interaksi ke kontak utama, serta meminta konfirmasi sebelum menghapus kontak sumber.
 
-Seluruh foto profil bawaan aplikasi menggunakan foto portrait manusia sungguhan (kombinasi laki-laki dan perempuan yang unik untuk setiap kontak) dari layanan publik:
-- **RandomUser Portrait Service:** `https://randomuser.me/` (`https://randomuser.me/api/portraits/men/...` dan `https://randomuser.me/api/portraits/women/...`)
+### Modul Data Management
+4. **Import Contacts (CSV & VCF):**
+   - Mendukung file `.csv` (termasuk tanda kutip, koma di dalam kutip, dan baris baru) serta `.vcf` / vCard (`FN`, `N`, `EMAIL`, `TEL`, `ORG`, `TITLE`, `BDAY`, `NOTE`, `ADR`, `CATEGORIES`).
+   - Menampilkan **Pratinjau Import** (total ditemukan, valid, tidak valid, kemungkinan duplikat, kontak baru) dengan pilihan **Lewati Duplikat**, **Import Semua**, atau **Batalkan Import**.
+5. **Export Contacts (CSV & VCF):**
+   - Mengekspor seluruh kontak atau hanya kontak favorit ke format CSV (RFC 4180) atau VCF (vCard 3.0 UTF-8), lalu membagikannya melalui `expo-sharing`.
+6. **Backup & Restore (JSON):**
+   - Membuat backup terstruktur (`app: "Relasi"`, `backupVersion: 1`, `createdAt`, `contacts`, `interactionHistory`) tanpa menyimpan rahasia/password.
+   - Restore memvalidasi JSON, skema, dan versi sebelum mengubah data, menampilkan pratinjau isi backup, serta menawarkan **Merge With Existing Data**, **Replace Existing Data** (dengan konfirmasi), atau **Cancel**.
 
-Foto dimuat menggunakan `expo-image` dengan kebijakan cache `memory-disk` sehingga tetap tersimpan di cache perangkat setelah dibuka pertama kali.
+## Panduan Penggunaan Fitur Baru
 
-## Penjelasan Penyimpanan Data
+- **Birthday Reminder:** Buka **Home > Birthday Reminder** (atau **Settings > Birthday Reminder**), atau isi tanggal lahir dan aktifkan sakelar pengingat saat menambah/mengedit kontak.
+- **Interaction History:** Buka detail salah satu kontak, tekan **Log Interaction** untuk menambah catatan interaksi, atau tekan ikon edit/hapus pada item timeline.
+- **Deteksi & Merge Duplikat:** Buka tab **Contacts** lalu tekan tombol **Duplikat** di pojok kanan atas (atau melalui **Settings > Deteksi Kontak Duplikat**).
+- **Import, Export, Backup & Restore:** Buka tab **Settings > Data Management**.
 
-- **Daftar Kontak (`@relasi/daftar_kontak_v2`):** Disimpan secara permanen di perangkat menggunakan `@react-native-async-storage/async-storage`. Perubahan tambah, edit, hapus, favorit, dan catatan tetap bertahan meskipun aplikasi ditutup dan dibuka kembali. Pada peluncuran pertama, aplikasi mengisi penyimpanan lokal dengan 30 kontak awal dari `DAFTAR_KONTAK` (`src/data/kontak.js`), dan menyediakan opsi reset ke data awal pada tab `Settings`.
-- **Preferensi Tema (`@relasi/preferensi_tema_v1`):** Pilihan tema `light` atau `dark` disimpan di AsyncStorage dan otomatis dimuat kembali saat aplikasi dibuka.
+## Keterbatasan Notifikasi di Expo Go
+
+- Mulai **Expo SDK 53+ (termasuk SDK 58)**, **remote push notification** pada Android tidak lagi didukung di aplikasi **Expo Go** dan memerlukan **Development Build**.
+- **Local notification** (terjadwal di perangkat) untuk pengingat ulang tahun tetap dapat dijadwalkan di Expo Go Android melalui kanal `ulang-tahun` setelah pengguna memberikan izin notifikasi; namun untuk keandalan notifikasi terjadwal jangka panjang, ikon kustom, dan perilaku produksi penuh, disarankan menggunakan **Development Build** (`npx expo run:android` / EAS Build).
 
 ## Struktur Folder
 
@@ -58,21 +79,35 @@ Praktikum-relasi/
 │   │   │   ├── favorites.js
 │   │   │   ├── insights.js
 │   │   │   └── settings.js
+│   │   ├── duplikat/
+│   │   │   └── index.js
 │   │   ├── kontak/
+│   │   │   ├── [id]/
+│   │   │   │   ├── index.js
+│   │   │   │   └── riwayat.js
 │   │   │   ├── edit/
 │   │   │   │   └── [id].js
-│   │   │   ├── [id].js
 │   │   │   └── baru.js
+│   │   ├── pengelola-data/
+│   │   │   └── index.js
+│   │   ├── ulang-tahun/
+│   │   │   └── index.js
 │   │   └── _layout.js
 │   ├── components/
 │   │   ├── AvatarKontak.js
+│   │   ├── BirthdayCard.js
 │   │   ├── CategoryChip.js
 │   │   ├── ConfirmDialog.js
 │   │   ├── ContactCard.js
 │   │   ├── ContactForm.js
 │   │   ├── CustomButton.js
+│   │   ├── DuplicateContactCard.js
 │   │   ├── EmptyState.js
+│   │   ├── ImportPreview.js
+│   │   ├── InteractionForm.js
+│   │   ├── InteractionTimeline.js
 │   │   ├── KartuKontak.js
+│   │   ├── LayarStatus.js
 │   │   ├── ProfileImage.js
 │   │   ├── SearchBar.js
 │   │   ├── StatCard.js
@@ -85,7 +120,13 @@ Praktikum-relasi/
 │   │   └── kontak.js
 │   ├── hooks/
 │   │   └── useRelasi.js
+│   ├── lib/
+│   │   └── api.js
 │   └── services/
+│       ├── backupRestore.js
+│       ├── exportKontak.js
+│       ├── importKontak.js
+│       ├── notifikasi.js
 │       └── penyimpanan.js
 ├── dokumentasi/
 │   └── tugas-1.png
@@ -96,24 +137,15 @@ Praktikum-relasi/
 └── README.md
 ```
 
-## Cara Instalasi
+## Cara Instalasi & Menjalankan
 
-1. Pastikan **Node.js** dan **npm** terpasang di komputer, serta aplikasi **Expo Go** terpasang di HP Android.
-2. Instal seluruh dependensi:
+1. Instal dependensi:
    ```bash
    npm install
    ```
-
-## Cara Menjalankan Aplikasi
-
-1. Jalankan server Metro / Expo:
+2. Jalankan Expo:
    ```bash
    npx expo start
    ```
-   *(Gunakan `npx expo start --tunnel` apabila jaringan lokal tidak dapat terhubung langsung ke HP.)*
-2. Pindai **QR Code** yang tampil di terminal menggunakan aplikasi **Expo Go** di HP Android.
-
-## Dokumentasi Tampilan Aplikasi
-
-Screenshot hasil aplikasi praktikum disimpan pada lokasi:
-- `dokumentasi/tugas-1.png`
+   *(Gunakan `npx expo start --tunnel` bila perlu melewati kendala jaringan lokal.)*
+3. Pindai QR Code dengan aplikasi **Expo Go** di HP Android.

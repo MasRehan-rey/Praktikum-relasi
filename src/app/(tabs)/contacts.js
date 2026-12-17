@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -13,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import CategoryChip from '@/components/CategoryChip';
 import ContactCard from '@/components/ContactCard';
 import EmptyState from '@/components/EmptyState';
+import { LayarError, LayarMemuat } from '@/components/LayarStatus';
 import SearchBar from '@/components/SearchBar';
 import {
   BAYANGAN,
@@ -22,7 +24,10 @@ import {
   RADIUS,
   UKURAN_IKON,
 } from '@/constants/warna';
-import { saringDanUrutkanKontak } from '@/data/kontak';
+import {
+  deteksiKontakDuplikat,
+  saringDanUrutkanKontak,
+} from '@/data/kontak';
 import { useRelasi } from '@/hooks/useRelasi';
 
 /**
@@ -33,22 +38,44 @@ export default function ContactsScreen() {
   const router = useRouter();
   const {
     daftarKontak,
+    duplikatDiabaikan,
     sedangMemuat,
     galatMuat,
     warna,
     toggleFavorit,
+    segarkanDariApi,
     muatUlang,
   } = useRelasi();
 
   const [kataKunci, setKataKunci] = useState('');
   const [urutan, setUrutan] = useState('az');
   const [kategoriDipilih, setKategoriDipilih] = useState('Semua');
+  const [menyegarkan, setMenyegarkan] = useState(false);
+
+  const segarkan = async () => {
+    setMenyegarkan(true);
+    try {
+      await segarkanDariApi();
+    } catch (galat) {
+      Alert.alert(
+        'Gagal Menyegarkan',
+        galat?.message || 'Periksa koneksi internet untuk mengambil data API.'
+      );
+    } finally {
+      setMenyegarkan(false);
+    }
+  };
 
   const styles = useMemo(() => buatGaya(warna), [warna]);
 
   const daftarKategori = useMemo(
     () => ['Semua', ...KATEGORI_KONTAK],
     []
+  );
+
+  const jumlahDuplikat = useMemo(
+    () => deteksiKontakDuplikat(daftarKontak, duplikatDiabaikan).length,
+    [daftarKontak, duplikatDiabaikan]
   );
 
   const kontakTampil = useMemo(
@@ -82,8 +109,27 @@ export default function ContactsScreen() {
             </Text>
           </View>
 
-          <View style={styles.lencanaJumlah}>
-            <Text style={styles.teksLencana}>{kontakTampil.length}</Text>
+          <View style={styles.aksiKepalaKanan}>
+            <Pressable
+              onPress={() => router.push('/duplikat')}
+              style={({ pressed }) => [
+                styles.tombolDuplikat,
+                pressed && styles.fabTekan,
+              ]}
+            >
+              <Ionicons
+                name="git-merge-outline"
+                size={UKURAN_IKON.sm}
+                color={warna.utama}
+              />
+              <Text style={styles.teksDuplikat}>
+                {jumlahDuplikat > 0 ? `${jumlahDuplikat} Duplikat` : 'Duplikat'}
+              </Text>
+            </Pressable>
+
+            <View style={styles.lencanaJumlah}>
+              <Text style={styles.teksLencana}>{kontakTampil.length}</Text>
+            </View>
           </View>
         </View>
 
@@ -127,21 +173,18 @@ export default function ContactsScreen() {
 
       {sedangMemuat ? (
         <View style={styles.wadahStatus}>
-          <EmptyState tipe="loading" />
+          <LayarMemuat />
         </View>
       ) : galatMuat && daftarKontak.length === 0 ? (
         <View style={styles.wadahStatus}>
-          <EmptyState
-            tipe="error"
-            pesan={galatMuat}
-            labelAksi="Coba Lagi"
-            onAksi={muatUlang}
-          />
+          <LayarError pesan={galatMuat} onCobaLagi={muatUlang} />
         </View>
       ) : (
         <FlatList
           data={kontakTampil}
           keyExtractor={(item) => String(item.id)}
+          refreshing={menyegarkan}
+          onRefresh={segarkan}
           contentContainerStyle={styles.kontenDaftar}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -193,6 +236,27 @@ function buatGaya(warna) {
       alignItems: 'center',
       justifyContent: 'space-between',
       marginBottom: JARAK.md,
+    },
+    aksiKepalaKanan: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: JARAK.sm,
+    },
+    tombolDuplikat: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: warna.utamaMuda,
+      borderRadius: RADIUS.penuh,
+      borderWidth: 1,
+      borderColor: warna.utamaGaris,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    teksDuplikat: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: warna.utama,
     },
     judul: {
       fontSize: 26,

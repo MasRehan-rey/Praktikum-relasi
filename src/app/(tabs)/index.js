@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,11 +13,13 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import ContactCard from '@/components/ContactCard';
 import EmptyState from '@/components/EmptyState';
+import { LayarError, LayarMemuat } from '@/components/LayarStatus';
 import SearchBar from '@/components/SearchBar';
 import StatCard from '@/components/StatCard';
 import { JARAK, RADIUS, UKURAN_IKON } from '@/constants/warna';
 import {
   hitungStatistikKontak,
+  kelompokkanUlangTahun,
   saringDanUrutkanKontak,
 } from '@/data/kontak';
 import { useRelasi } from '@/hooks/useRelasi';
@@ -32,16 +36,40 @@ export default function HomeDashboard() {
     galatMuat,
     warna,
     toggleFavorit,
+    segarkanDariApi,
     muatUlang,
   } = useRelasi();
 
   const [kataKunci, setKataKunci] = useState('');
+  const [menyegarkan, setMenyegarkan] = useState(false);
   const styles = useMemo(() => buatGaya(warna), [warna]);
+
+  const segarkan = async () => {
+    setMenyegarkan(true);
+    try {
+      await segarkanDariApi();
+    } catch (galat) {
+      Alert.alert(
+        'Gagal Menyegarkan',
+        galat?.message || 'Periksa koneksi internet untuk mengambil data API.'
+      );
+    } finally {
+      setMenyegarkan(false);
+    }
+  };
 
   const statistik = useMemo(
     () => hitungStatistikKontak(daftarKontak),
     [daftarKontak]
   );
+
+  const infoUlangTahun = useMemo(
+    () => kelompokkanUlangTahun(daftarKontak),
+    [daftarKontak]
+  );
+
+  const jumlahUlangTahunDekat =
+    infoUlangTahun.hariIni.length + infoUlangTahun.tujuhHari.length;
 
   const hasilPencarian = useMemo(() => {
     if (!kataKunci.trim()) {
@@ -66,6 +94,14 @@ export default function HomeDashboard() {
         contentContainerStyle={styles.kontenGulir}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={menyegarkan}
+            onRefresh={segarkan}
+            colors={[warna.utama]}
+            tintColor={warna.utama}
+          />
+        }
       >
         <View style={styles.header}>
           <View style={styles.barisAtasHeader}>
@@ -117,14 +153,9 @@ export default function HomeDashboard() {
         </View>
 
         {sedangMemuat ? (
-          <EmptyState tipe="loading" />
+          <LayarMemuat />
         ) : galatMuat && daftarKontak.length === 0 ? (
-          <EmptyState
-            tipe="error"
-            pesan={galatMuat}
-            labelAksi="Coba Lagi"
-            onAksi={muatUlang}
-          />
+          <LayarError pesan={galatMuat} onCobaLagi={muatUlang} />
         ) : sedangMencari ? (
           <View style={styles.bagian}>
             <View style={styles.kepalaBagian}>
@@ -182,6 +213,35 @@ export default function HomeDashboard() {
                 onPress={() => router.navigate('/(tabs)/contacts')}
               />
             </View>
+
+            <Pressable
+              onPress={() => router.push('/ulang-tahun')}
+              style={({ pressed }) => [
+                styles.kartuPintasan,
+                pressed && styles.tombolTekan,
+              ]}
+            >
+              <View style={styles.lingkaranPintasan}>
+                <Ionicons
+                  name="gift-outline"
+                  size={UKURAN_IKON.lg}
+                  color={warna.utama}
+                />
+              </View>
+              <View style={styles.infoPintasan}>
+                <Text style={styles.judulPintasan}>Birthday Reminder</Text>
+                <Text style={styles.subPintasan}>
+                  {jumlahUlangTahunDekat > 0
+                    ? `${jumlahUlangTahunDekat} ulang tahun dalam 7 hari ke depan`
+                    : `${infoUlangTahun.semua.length} kontak memiliki tanggal lahir`}
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={UKURAN_IKON.md}
+                color={warna.teksRedup}
+              />
+            </Pressable>
 
             <View style={styles.bagian}>
               <View style={styles.kepalaBagian}>
@@ -337,7 +397,40 @@ function buatGaya(warna) {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: JARAK.md,
+      marginBottom: JARAK.md,
+    },
+    kartuPintasan: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: warna.kartu,
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      borderColor: warna.garis,
+      padding: JARAK.md,
       marginBottom: JARAK.xl,
+      gap: JARAK.md,
+    },
+    lingkaranPintasan: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      backgroundColor: warna.utamaMuda,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    infoPintasan: {
+      flex: 1,
+      minWidth: 0,
+    },
+    judulPintasan: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: warna.teks,
+    },
+    subPintasan: {
+      fontSize: 12,
+      color: warna.teksRedup,
+      marginTop: 2,
     },
     bagian: {
       marginBottom: JARAK.xl,
