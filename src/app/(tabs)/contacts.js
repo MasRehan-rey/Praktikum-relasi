@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -13,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import CategoryChip from '@/components/CategoryChip';
 import ContactCard from '@/components/ContactCard';
 import EmptyState from '@/components/EmptyState';
+import { LayarError, LayarMemuat } from '@/components/LayarStatus';
 import SearchBar from '@/components/SearchBar';
 import {
   BAYANGAN,
@@ -41,12 +43,28 @@ export default function ContactsScreen() {
     galatMuat,
     warna,
     toggleFavorit,
+    segarkanDariApi,
     muatUlang,
   } = useRelasi();
 
   const [kataKunci, setKataKunci] = useState('');
   const [urutan, setUrutan] = useState('az');
   const [kategoriDipilih, setKategoriDipilih] = useState('Semua');
+  const [menyegarkan, setMenyegarkan] = useState(false);
+
+  const segarkan = async () => {
+    setMenyegarkan(true);
+    try {
+      await segarkanDariApi();
+    } catch (galat) {
+      Alert.alert(
+        'Gagal Menyegarkan',
+        galat?.message || 'Periksa koneksi internet untuk mengambil data API.'
+      );
+    } finally {
+      setMenyegarkan(false);
+    }
+  };
 
   const styles = useMemo(() => buatGaya(warna), [warna]);
 
@@ -155,21 +173,18 @@ export default function ContactsScreen() {
 
       {sedangMemuat ? (
         <View style={styles.wadahStatus}>
-          <EmptyState tipe="loading" />
+          <LayarMemuat />
         </View>
       ) : galatMuat && daftarKontak.length === 0 ? (
         <View style={styles.wadahStatus}>
-          <EmptyState
-            tipe="error"
-            pesan={galatMuat}
-            labelAksi="Coba Lagi"
-            onAksi={muatUlang}
-          />
+          <LayarError pesan={galatMuat} onCobaLagi={muatUlang} />
         </View>
       ) : (
         <FlatList
           data={kontakTampil}
           keyExtractor={(item) => String(item.id)}
+          refreshing={menyegarkan}
+          onRefresh={segarkan}
           contentContainerStyle={styles.kontenDaftar}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

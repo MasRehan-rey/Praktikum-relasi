@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -17,6 +17,7 @@ import CustomButton from '@/components/CustomButton';
 import EmptyState from '@/components/EmptyState';
 import InteractionForm from '@/components/InteractionForm';
 import InteractionTimeline from '@/components/InteractionTimeline';
+import { LayarError, LayarMemuat } from '@/components/LayarStatus';
 import ProfileImage from '@/components/ProfileImage';
 import { BAYANGAN, JARAK, RADIUS, UKURAN_IKON } from '@/constants/warna';
 import { formatTanggalLahir } from '@/data/kontak';
@@ -55,10 +56,45 @@ export default function DetailKontakScreen() {
     tambahInteraksi,
     ubahInteraksi,
     hapusInteraksi,
+    sinkronkanDetailDariApi,
     warna,
   } = useRelasi();
 
-  const kontak = ambilKontakById(id);
+  const kontakLokal = ambilKontakById(id);
+  const [kontakApi, setKontakApi] = useState(null);
+  const [memuatDetail, setMemuatDetail] = useState(false);
+  const [pesanErrorDetail, setPesanErrorDetail] = useState('');
+
+  const kontak = kontakLokal || kontakApi;
+
+  const muatDetail = useCallback(async () => {
+    const idStr = String(id ?? '');
+    if (!/^\d+$/.test(idStr)) {
+      return;
+    }
+
+    if (!kontakLokal) {
+      setMemuatDetail(true);
+    }
+    setPesanErrorDetail('');
+    try {
+      const hasil = await sinkronkanDetailDariApi(idStr);
+      if (hasil) {
+        setKontakApi(hasil);
+      }
+    } catch (galat) {
+      if (!kontakLokal) {
+        setPesanErrorDetail(galat?.message || 'Gagal memuat detail kontak.');
+      }
+    } finally {
+      setMemuatDetail(false);
+    }
+  }, [id, kontakLokal, sinkronkanDetailDariApi]);
+
+  useEffect(() => {
+    muatDetail();
+  }, [id]);
+
   const riwayat = useMemo(
     () => (kontak ? ambilRiwayatKontak(kontak.id) : []),
     [kontak, ambilRiwayatKontak]
@@ -288,7 +324,11 @@ export default function DetailKontakScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {!kontak ? (
+        {memuatDetail && !kontak ? (
+          <LayarMemuat />
+        ) : pesanErrorDetail && !kontak ? (
+          <LayarError pesan={pesanErrorDetail} onCobaLagi={muatDetail} />
+        ) : !kontak ? (
           <EmptyState
             tipe="empty"
             ikon="person-remove-outline"
@@ -337,7 +377,7 @@ export default function DetailKontakScreen() {
                       color={warna.utama}
                     />
                   </View>
-                  <Text style={styles.labelAksiCepat}>Call</Text>
+                  <Text style={styles.labelAksiCepat}>Telepon</Text>
                 </Pressable>
 
                 <Pressable
@@ -380,6 +420,13 @@ export default function DetailKontakScreen() {
               <Text style={styles.judulBagian}>Informasi Kontak</Text>
 
               <BarisDetail
+                ikon="person-outline"
+                label="Umur"
+                nilai={kontak.age ? `${kontak.age} tahun` : 'Belum diisi'}
+                styles={styles}
+                warna={warna}
+              />
+              <BarisDetail
                 ikon="call-outline"
                 label="Nomor Telepon"
                 nilai={kontak.phone}
@@ -395,8 +442,12 @@ export default function DetailKontakScreen() {
               />
               <BarisDetail
                 ikon="briefcase-outline"
-                label="Jabatan"
-                nilai={kontak.company.title}
+                label="Jabatan & Departemen"
+                nilai={
+                  kontak.company.department
+                    ? `${kontak.company.title} • ${kontak.company.department}`
+                    : kontak.company.title
+                }
                 styles={styles}
                 warna={warna}
               />
@@ -408,9 +459,20 @@ export default function DetailKontakScreen() {
                 warna={warna}
               />
               <BarisDetail
+                ikon="school-outline"
+                label="Universitas"
+                nilai={kontak.university}
+                styles={styles}
+                warna={warna}
+              />
+              <BarisDetail
                 ikon="location-outline"
-                label="Kota"
-                nilai={kontak.address.city}
+                label="Kota & Negara"
+                nilai={
+                  kontak.address.country
+                    ? `${kontak.address.city}, ${kontak.address.country}`
+                    : kontak.address.city
+                }
                 styles={styles}
                 warna={warna}
               />

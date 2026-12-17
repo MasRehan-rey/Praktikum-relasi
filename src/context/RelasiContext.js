@@ -9,6 +9,10 @@ import {
   urutkanInteraksiTerbaru,
 } from '@/data/kontak';
 import {
+  ambilDaftarKontak as ambilDaftarKontakApi,
+  ambilDetailKontak as ambilDetailKontakApi,
+} from '@/lib/api';
+import {
   batalkanPengingatUlangTahun,
   jadwalkanPengingatUlangTahun,
   sinkronkanSemuaPengingat,
@@ -522,6 +526,100 @@ export function RelasiProvider({ children }) {
     await sinkronkanSemuaPengingat(dataAwal);
   }, [terapkanDaftar, terapkanDiabaikan, terapkanRiwayat]);
 
+  const segarkanDariApi = useCallback(async () => {
+    const penggunaApi = await ambilDaftarKontakApi();
+    const petaSekarang = new Map(
+      daftarRef.current.map((item) => [String(item.id), item])
+    );
+
+    const hasilGabung = [...daftarRef.current];
+
+    penggunaApi.forEach((apiUser, idx) => {
+      const idStr = String(apiUser.id);
+      const normalApi = normalisasiKontak(apiUser, idx);
+      const lokal = petaSekarang.get(idStr);
+
+      if (lokal) {
+        const indeksLokal = hasilGabung.findIndex(
+          (item) => String(item.id) === idStr
+        );
+        if (indeksLokal !== -1) {
+          hasilGabung[indeksLokal] = normalisasiKontak({
+            ...normalApi,
+            ...lokal,
+            age: lokal.age ?? normalApi.age,
+            university: lokal.university || normalApi.university,
+            company: {
+              ...normalApi.company,
+              ...lokal.company,
+              department:
+                lokal.company?.department || normalApi.company.department,
+            },
+            address: {
+              ...normalApi.address,
+              ...lokal.address,
+              country: lokal.address?.country || normalApi.address.country,
+            },
+          });
+        }
+      } else {
+        hasilGabung.push(normalApi);
+      }
+    });
+
+    terapkanDaftar(hasilGabung);
+    await simpanKontakKePenyimpanan(hasilGabung);
+    return hasilGabung.length;
+  }, [terapkanDaftar]);
+
+  const sinkronkanDetailDariApi = useCallback(
+    async (id) => {
+      const target = String(id ?? '');
+      if (!/^\d+$/.test(target)) {
+        return null;
+      }
+
+      const detailApi = await ambilDetailKontakApi(target);
+      const normalApi = normalisasiKontak(detailApi);
+      const adaLokal = daftarRef.current.some(
+        (item) => String(item.id) === target
+      );
+
+      let hasilDetail = normalApi;
+      if (adaLokal) {
+        const daftarBaru = daftarRef.current.map((item) => {
+          if (String(item.id) !== target) {
+            return item;
+          }
+          hasilDetail = normalisasiKontak({
+            ...normalApi,
+            ...item,
+            age: item.age ?? normalApi.age,
+            university: item.university || normalApi.university,
+            company: {
+              ...normalApi.company,
+              ...item.company,
+              department:
+                item.company?.department || normalApi.company.department,
+            },
+            address: {
+              ...normalApi.address,
+              ...item.address,
+              country: item.address?.country || normalApi.address.country,
+            },
+          });
+          return hasilDetail;
+        });
+
+        terapkanDaftar(daftarBaru);
+        await simpanKontakKePenyimpanan(daftarBaru);
+      }
+
+      return hasilDetail;
+    },
+    [terapkanDaftar]
+  );
+
   const aturTema = useCallback((mode) => {
     const modeValid = mode === 'dark' ? 'dark' : 'light';
     setModeTema(modeValid);
@@ -567,6 +665,8 @@ export function RelasiProvider({ children }) {
       catatBackupTerakhir,
       pulihkanBackup,
       resetKeDataAwal,
+      segarkanDariApi,
+      sinkronkanDetailDariApi,
       muatUlang: muatAwal,
     }),
     [
@@ -597,6 +697,8 @@ export function RelasiProvider({ children }) {
       catatBackupTerakhir,
       pulihkanBackup,
       resetKeDataAwal,
+      segarkanDariApi,
+      sinkronkanDetailDariApi,
       muatAwal,
     ]
   );

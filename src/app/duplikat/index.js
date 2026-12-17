@@ -24,11 +24,31 @@ import { useRelasi } from '@/hooks/useRelasi';
 const KOLOM_PERBANDINGAN = [
   { kunci: 'firstName', label: 'Nama Depan', ambil: (k) => k.firstName },
   { kunci: 'lastName', label: 'Nama Belakang', ambil: (k) => k.lastName },
+  {
+    kunci: 'age',
+    label: 'Umur',
+    ambil: (k) => (k.age ? `${k.age} tahun` : '-'),
+  },
   { kunci: 'phone', label: 'Nomor Telepon', ambil: (k) => k.phone || '-' },
   { kunci: 'email', label: 'Email', ambil: (k) => k.email || '-' },
   { kunci: 'companyName', label: 'Perusahaan', ambil: (k) => k.company.name },
   { kunci: 'companyTitle', label: 'Jabatan', ambil: (k) => k.company.title },
+  {
+    kunci: 'companyDepartment',
+    label: 'Departemen',
+    ambil: (k) => k.company.department || '-',
+  },
+  {
+    kunci: 'university',
+    label: 'Universitas',
+    ambil: (k) => k.university || '-',
+  },
   { kunci: 'city', label: 'Kota', ambil: (k) => k.address.city },
+  {
+    kunci: 'country',
+    label: 'Negara',
+    ambil: (k) => k.address.country || '-',
+  },
   { kunci: 'birthday', label: 'Tanggal Lahir', ambil: (k) => k.birthday || '-' },
   { kunci: 'category', label: 'Kategori', ambil: (k) => k.category },
 ];

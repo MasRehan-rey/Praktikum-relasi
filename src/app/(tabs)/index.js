@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import ContactCard from '@/components/ContactCard';
 import EmptyState from '@/components/EmptyState';
+import { LayarError, LayarMemuat } from '@/components/LayarStatus';
 import SearchBar from '@/components/SearchBar';
 import StatCard from '@/components/StatCard';
 import { JARAK, RADIUS, UKURAN_IKON } from '@/constants/warna';
@@ -33,11 +36,27 @@ export default function HomeDashboard() {
     galatMuat,
     warna,
     toggleFavorit,
+    segarkanDariApi,
     muatUlang,
   } = useRelasi();
 
   const [kataKunci, setKataKunci] = useState('');
+  const [menyegarkan, setMenyegarkan] = useState(false);
   const styles = useMemo(() => buatGaya(warna), [warna]);
+
+  const segarkan = async () => {
+    setMenyegarkan(true);
+    try {
+      await segarkanDariApi();
+    } catch (galat) {
+      Alert.alert(
+        'Gagal Menyegarkan',
+        galat?.message || 'Periksa koneksi internet untuk mengambil data API.'
+      );
+    } finally {
+      setMenyegarkan(false);
+    }
+  };
 
   const statistik = useMemo(
     () => hitungStatistikKontak(daftarKontak),
@@ -75,6 +94,14 @@ export default function HomeDashboard() {
         contentContainerStyle={styles.kontenGulir}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={menyegarkan}
+            onRefresh={segarkan}
+            colors={[warna.utama]}
+            tintColor={warna.utama}
+          />
+        }
       >
         <View style={styles.header}>
           <View style={styles.barisAtasHeader}>
@@ -126,14 +153,9 @@ export default function HomeDashboard() {
         </View>
 
         {sedangMemuat ? (
-          <EmptyState tipe="loading" />
+          <LayarMemuat />
         ) : galatMuat && daftarKontak.length === 0 ? (
-          <EmptyState
-            tipe="error"
-            pesan={galatMuat}
-            labelAksi="Coba Lagi"
-            onAksi={muatUlang}
-          />
+          <LayarError pesan={galatMuat} onCobaLagi={muatUlang} />
         ) : sedangMencari ? (
           <View style={styles.bagian}>
             <View style={styles.kepalaBagian}>

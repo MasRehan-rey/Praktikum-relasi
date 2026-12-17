@@ -87,13 +87,21 @@ export default function ContactForm({
 
   const [firstName, setFirstName] = useState(dataAwal?.firstName || '');
   const [lastName, setLastName] = useState(dataAwal?.lastName || '');
+  const [age, setAge] = useState(
+    dataAwal?.age ? String(dataAwal.age) : ''
+  );
   const [email, setEmail] = useState(dataAwal?.email || '');
   const [phone, setPhone] = useState(dataAwal?.phone || '');
   const [companyName, setCompanyName] = useState(dataAwal?.company?.name || '');
   const [companyTitle, setCompanyTitle] = useState(
     dataAwal?.company?.title || ''
   );
+  const [companyDepartment, setCompanyDepartment] = useState(
+    dataAwal?.company?.department || ''
+  );
+  const [university, setUniversity] = useState(dataAwal?.university || '');
   const [city, setCity] = useState(dataAwal?.address?.city || '');
+  const [country, setCountry] = useState(dataAwal?.address?.country || '');
   const [image, setImage] = useState(dataAwal?.image ?? PRESET_FOTO[0]);
   const [category, setCategory] = useState(dataAwal?.category || 'Personal');
   const [isFavorite, setIsFavorite] = useState(Boolean(dataAwal?.isFavorite));
@@ -155,15 +163,19 @@ export default function ContactForm({
       await onSimpan({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        age: age.trim() ? Number(age.trim()) : null,
         email: email.trim(),
         phone: phone.trim(),
         image: image.trim(),
+        university: university.trim(),
         company: {
           name: companyName.trim(),
           title: companyTitle.trim(),
+          department: companyDepartment.trim(),
         },
         address: {
           city: city.trim(),
+          country: country.trim(),
         },
         category,
         isFavorite,
@@ -257,6 +269,17 @@ export default function ContactForm({
           />
 
           <InputKolom
+            label="Umur (Opsional)"
+            nilai={age}
+            onChangeText={(v) => setAge(v.replace(/\D/g, ''))}
+            placeholder="Contoh: 29"
+            keyboardType="number-pad"
+            autoCapitalize="none"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
             label="Alamat Email"
             wajib
             nilai={email}
@@ -307,10 +330,37 @@ export default function ContactForm({
           />
 
           <InputKolom
+            label="Departemen"
+            nilai={companyDepartment}
+            onChangeText={setCompanyDepartment}
+            placeholder="Contoh: Engineering"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Universitas"
+            nilai={university}
+            onChangeText={setUniversity}
+            placeholder="Contoh: Universitas Lambung Mangkurat"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
             label="Kota"
             nilai={city}
             onChangeText={setCity}
-            placeholder="Contoh: Bandung"
+            placeholder="Contoh: Banjarmasin"
+            styles={styles}
+            warna={warna}
+          />
+
+          <InputKolom
+            label="Negara"
+            nilai={country}
+            onChangeText={setCountry}
+            placeholder="Contoh: Indonesia"
             styles={styles}
             warna={warna}
           />

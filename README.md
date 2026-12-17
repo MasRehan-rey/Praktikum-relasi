@@ -24,7 +24,8 @@ Aplikasi manajemen kontak modern berbasis React Native, Expo SDK 58, dan Expo Ro
 - **5-Tab Bottom Navigation:** `Home`, `Contacts`, `Favorites`, `Insights`, dan `Settings`.
 - **CRUD Kontak Lengkap:** Tambah, edit, lihat detail, dan hapus kontak dengan dialog konfirmasi serta validasi input.
 - **Pencarian, 4 Opsi Sorting, Kategori & Favorit:** Pencarian real-time (`firstName`, `lastName`, `email`, `phone`, `company.name`), pengurutan (`Nama A–Z`, `Nama Z–A`, `Terbaru`, `Terlama`), filter 6 kategori, serta tombol favorit.
-- **Quick Actions (`Linking`):** Tombol langsung `Call`, `WhatsApp`, dan `Email` dengan validasi nomor dan email.
+- **Quick Actions (`Linking`):** Tombol langsung `Telepon` (`tel:`), `WhatsApp`, dan `Email` (`mailto:`) dengan validasi nomor dan email.
+- **Integrasi DummyJSON API (`src/lib/api.js`) & Pull to Refresh:** Mengambil daftar dan detail kontak (`age`, `company.department`, `university`, `address.country`) dari `https://dummyjson.com/users` beserta komponen `LayarStatus.js` (`LayarMemuat`, `LayarError`).
 - **Light Mode & Dark Mode:** Tema menyeluruh yang tersimpan permanen di `AsyncStorage`.
 - **Foto Portrait Manusia Sungguhan:** Menggunakan foto wajah asli unik per kontak dari `https://randomuser.me/` dengan `cachePolicy="memory-disk"` (`expo-image`) dan fallback inisial nama.
 
@@ -106,6 +107,7 @@ Praktikum-relasi/
 │   │   ├── InteractionForm.js
 │   │   ├── InteractionTimeline.js
 │   │   ├── KartuKontak.js
+│   │   ├── LayarStatus.js
 │   │   ├── ProfileImage.js
 │   │   ├── SearchBar.js
 │   │   ├── StatCard.js
@@ -118,6 +120,8 @@ Praktikum-relasi/
 │   │   └── kontak.js
 │   ├── hooks/
 │   │   └── useRelasi.js
+│   ├── lib/
+│   │   └── api.js
 │   └── services/
 │       ├── backupRestore.js
 │       ├── exportKontak.js
